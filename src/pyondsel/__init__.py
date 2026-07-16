@@ -12,14 +12,24 @@ raises ``SolveError`` instead of killing the caller. See the README for the ASMT
 
 from pyondsel.asmt_solver import AsmtSolver
 from pyondsel.errors import AsmtError, AsmtInputError, SolveError
+from pyondsel.model import AsmtModel, Joint, Marker, Motion, Part, Simulation
 from pyondsel.solve import solve_asmt
 from pyondsel.trajectory import PartTrajectory, Trajectory
 
 __all__ = [
+    # authoring API (build a model in Python)
+    "AsmtModel",
+    "Part",
+    "Marker",
+    "Joint",
+    "Motion",
+    "Simulation",
+    # solving + results
     "AsmtSolver",
     "solve_asmt",
     "Trajectory",
     "PartTrajectory",
+    # errors
     "AsmtError",
     "AsmtInputError",
     "SolveError",
