@@ -19,6 +19,11 @@ MbD::FunctionX::FunctionX(Symsptr arg) : xx(arg)
 {
 }
 
+void MbD::FunctionX::setX(Symsptr arg)
+{
+	xx = arg;
+}
+
 void MbD::FunctionX::arguments(Symsptr args)
 {
 	auto arguments = std::static_pointer_cast<Arguments>(args);
@@ -26,9 +31,10 @@ void MbD::FunctionX::arguments(Symsptr args)
 	xx = arguments->terms->front();
 }
 
-Symsptr MbD::FunctionX::copyWith(Symsptr self)
+Symsptr MbD::FunctionX::copyWith(Symsptr arg)
 {
-	return self;
+	throw SimulationStoppingError("To be implemented.");
+	return Symsptr();
 }
 
 Symsptr MbD::FunctionX::expandUntil(Symsptr sptr, std::shared_ptr<std::unordered_set<Symsptr>> set)
@@ -69,7 +75,7 @@ Symsptr MbD::FunctionX::differentiateWRT(Symsptr var)
 
 Symsptr MbD::FunctionX::differentiateWRTx()
 {
-	assert(false);
+	throw SimulationStoppingError("To be implemented.");
 	return Symsptr();
 }
 
@@ -80,7 +86,7 @@ void MbD::FunctionX::createMbD(std::shared_ptr<System> mbdSys, std::shared_ptr<U
 
 double MbD::FunctionX::getValue()
 {
-	assert(false);
+	throw SimulationStoppingError("To be implemented.");
 	return 0.0;
 }
 
@@ -94,7 +100,7 @@ double MbD::FunctionX::getValue(double arg)
 		xx->setValue(oldVal);
 	}
 	else {
-		assert(false);
+		throw SimulationStoppingError("To be implemented.");
 	}
 	return answer;
 }

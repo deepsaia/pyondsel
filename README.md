@@ -47,5 +47,5 @@ format: it speaks ASMT so models are portable between pyondsel, FreeCAD, and the
 
 ## License
 
-pyondsel's own code is provided as-is; the vendored OndselSolver is LGPL-2.1 (see
-`extern/OndselSolver/LICENSE`). Building it in makes distributed binaries subject to LGPL terms.
+LGPL-2.1-or-later. pyondsel statically links OndselSolver (LGPL-2.1), so it adopts the same license;
+see `NOTICE.md` for what that means for use and redistribution.

@@ -33,7 +33,7 @@ void MbD::AngleZConstraintIJ::calcPostDynCorrectorIteration()
 
 void MbD::AngleZConstraintIJ::initthezIeJe()
 {
-	assert(false);
+	throw SimulationStoppingError("To be implemented.");
 }
 
 void MbD::AngleZConstraintIJ::initialize()
@@ -91,4 +91,9 @@ void MbD::AngleZConstraintIJ::simUpdateAll()
 ConstraintType MbD::AngleZConstraintIJ::type()
 {
 	return essential;
+}
+
+std::string MbD::AngleZConstraintIJ::constraintSpec()
+{
+	return "AngleZConstraintIJ";
 }

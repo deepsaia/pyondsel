@@ -5,7 +5,7 @@
  *                                                                         *
  *   See LICENSE file for details about copyright.                         *
  ***************************************************************************/
- 
+
 #include "RedundantConstraint.h"
 
 using namespace MbD;
@@ -106,9 +106,14 @@ void RedundantConstraint::setqsuddotlam(FColDsptr)
 void RedundantConstraint::discontinuityAtaddTypeTo(double, std::shared_ptr<std::vector<DiscontinuityType>>)
 {
 	//"Reactivate all constraints."
-	assert(false);
+	throw SimulationStoppingError("To be implemented.");
 	//| newSelf |
 	//newSelf : = self constraint.
 	//newSelf discontinuityAt : tstartNew addTypeTo : collection.
 	//self become : newSelf
+}
+
+std::string MbD::RedundantConstraint::constraintSpec()
+{
+	return "RedundantConstraint" + constraint->constraintSpec();
 }

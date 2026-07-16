@@ -8,8 +8,18 @@ version = "0.1.0"
 description = "Python bindings for OndselSolver (multibody kinematics / MBD), the FreeCAD assembly engine"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "LGPL-2.1" }
-authors = [{ name = "ncad" }]
+# pyondsel statically links OndselSolver (LGPL-2.1), so pyondsel is distributed under LGPL-2.1-or-later
+# to preserve the LGPL relink right. The full OndselSolver source is shipped in the sdist (see extern/).
+license = "LGPL-2.1-or-later"
+license-files = ["LICENSE", "extern/OndselSolver/LICENSE"]
+authors = [{ name = "pyondsel contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C++",
+    "Topic :: Scientific/Engineering",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
 
 [tool.scikit-build]
 wheel.packages = ["src/pyondsel"]
