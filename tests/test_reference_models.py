@@ -1,0 +1,47 @@
+"""Golden solves of the bundled reference mechanisms (from OndselSolver's own examples).
+
+These prove the binding solves real, non-trivial mechanisms and that pre-solved files (the reference
+.asmt files carry a saved trajectory) are handled: the binding strips the old series and re-solves.
+Each driven mechanism must move (a nonzero orientation sweep on some part).
+"""
+
+import pytest
+
+import pyondsel
+
+_DRIVEN = ["crank_slider", "fourbar"]
+_STATIC = ["RevRevJt", "RevCylJt"]
+
+
+@pytest.mark.parametrize("name", _DRIVEN + _STATIC)
+def test_reference_model_solves(name, reference_asmt):
+    trajectory = pyondsel.AsmtSolver().solve(reference_asmt(name))
+    assert trajectory.frame_count() > 0
+    assert trajectory.parts, "expected at least one part in the trajectory"
+
+
+@pytest.mark.parametrize("name", _DRIVEN)
+def test_driven_mechanism_moves(name, reference_asmt):
+    # A motor-driven mechanism must exhibit motion: some part's Bryant-Z sweeps a nonzero range.
+    trajectory = pyondsel.AsmtSolver().solve(reference_asmt(name))
+    max_sweep = 0.0
+    for part in trajectory.parts.values():
+        if part.bryant_angles:
+            zs = [b[2] for b in part.bryant_angles]
+            max_sweep = max(max_sweep, max(zs) - min(zs))
+    assert max_sweep > 1.0, f"{name} did not move (max Bryant-Z sweep {max_sweep})"
+
+
+def test_pre_solved_file_is_handled_not_rejected(reference_asmt):
+    # The reference files already contain a solved TimeSeries; solving must strip + re-solve, not
+    # error on the trailing series blocks.
+    solved = pyondsel.solve_asmt(reference_asmt("crank_slider"))
+    assert "PartSeries" in solved  # produced a fresh trajectory
+
+
+def test_solve_is_deterministic(reference_asmt):
+    a = pyondsel.AsmtSolver().solve(reference_asmt("fourbar"))
+    b = pyondsel.AsmtSolver().solve(reference_asmt("fourbar"))
+    assert a.frame_count() == b.frame_count()
+    part = next(iter(a.parts))
+    assert a.parts[part].positions == b.parts[part].positions
