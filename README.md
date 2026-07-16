@@ -1,49 +1,119 @@
 # pyondsel
 
-Python bindings for [OndselSolver](https://github.com/Ondsel-Development/OndselSolver), the
-multibody kinematics / dynamics (MBD) engine from FreeCAD 1.0's Assembly workbench.
+Python bindings for [OndselSolver](https://github.com/FreeCAD/OndselSolver), the multibody
+kinematics engine behind FreeCAD's Assembly workbench. Define a mechanism (parts, joints, a motor),
+solve it, and read back where every part is at each instant.
 
-pyondsel is a thin, open wrapper: its interchange is OndselSolver's **native ASMT** text format (the
-same `.asmt` files FreeCAD reads and writes), so anything you can express in ASMT you can solve here,
-and anything the solver emits you get back verbatim. A small structured layer on top parses the
-solved trajectory into plain Python objects.
+- **Author in Python or in native ASMT.** Build a model from `Part` / `Marker` / `Joint` / `Motion`
+  objects, or hand it OndselSolver's own `.asmt` text (portable to and from FreeCAD).
+- **Fault-isolated.** The solver runs in a worker subprocess, so an ill-posed model raises
+  `SolveError` instead of crashing your program.
+- **Structured results.** Get a `Trajectory`: the time samples plus each part's position and
+  orientation at every frame.
 
-## Install
+## Getting started
+
+### Install
 
 ```bash
-uv pip install -e .        # or: pip install -e .
+pip install -e .        # or: uv pip install -e .
 ```
 
-Builds the vendored OndselSolver C++ (under `extern/OndselSolver`, LGPL-2.1) into a single extension
-module via scikit-build-core + pybind11. Requires a C++17 compiler and CMake >= 3.18.
+This compiles the vendored OndselSolver C++ into a single extension module (scikit-build-core +
+pybind11). You need a C++17 compiler and CMake >= 3.18. No other system libraries are required.
 
-## Use
+### Your first mechanism
 
-Raw, native ASMT in and out (the open format; nothing hidden):
+A crank on a pivot, driven one full turn per second:
 
 ```python
-from pyondsel import solve_asmt
+import pyondsel as po
 
-solved_text = solve_asmt(open("crank_slider.asmt").read())   # runs the kinematic solve
+model = po.AsmtModel(name="Rig")
+model.add_ground_marker(po.Marker("pivot"))                     # a fixed point to pin the crank to
+
+crank = model.add_part(po.Part("crank", mass=1.0,
+                               moments_of_inertia=(0.001, 0.02, 0.02),
+                               mass_center=(0.5, 0.0, 0.0)))
+crank.add_marker(po.Marker("hub"))                              # where the crank meets the pivot
+
+model.add_joint(po.Joint("j1", "revolute",
+                         model.ground_path("pivot"),
+                         model.part_path("crank", "hub")))       # 1 rotational DoF about the hub Z
+model.add_motion(po.Motion.constant_speed("spin", "j1", turns_per_time=1.0))
+model.simulation = po.Simulation(t_start=0.0, t_end=1.0, frames=36)
+
+trajectory = model.solve()
+crank = trajectory.parts["/Rig/crank"]
+for t, angle in zip(trajectory.times, (b[2] for b in crank.bryant_angles)):
+    print(f"t={t:.2f}s  crank angle={angle:.3f} rad")
 ```
 
-Structured trajectory (times + per-part position and Bryant X-Y-Z angles per frame):
+## How-to
+
+### Read a part's pose at each frame
+
+`Trajectory.parts` maps each part's full path (`/<assembly>/<part>`) to a `PartTrajectory` with
+`positions` (x, y, z) and `bryant_angles` (Bryant / Tait X-Y-Z angles) per frame. For a full 3x3
+rotation, use `rotation_matrix`:
 
 ```python
-from pyondsel import AsmtSolver
+from pyondsel.asmt_solver import rotation_matrix
 
-traj = AsmtSolver().solve(open("fourbar.asmt").read())
-for t, name, part in ((t, n, p) for n, p in traj.parts.items() for t in [traj.times]):
+part = trajectory.parts["/Rig/crank"]
+for pos, ang in zip(part.positions, part.bryant_angles):
+    R = rotation_matrix(ang)          # R = Rx(bx) . Ry(by) . Rz(bz)
     ...
-piston = traj.parts["/Assembly1/Part3"]
-print(piston.positions[0], piston.bryant_angles[0])
 ```
+
+### Choose the joint and motion
+
+Joint kinds map to OndselSolver's lower pairs: `fixed` (lock / ground), `revolute`, `cylindrical`,
+`translational`, `spherical`, `universal`, `cylspherical`, `revcylindrical`. Motion kinds are
+`rotational` (drives the angle about Z) and `translational` (drives the slide along Z); the
+expression is a function of `time`, e.g. `"2.0*pi*time"`, `"0.5*time"`, `"sin(time)"`.
+
+```python
+model.add_joint(po.Joint("slide", "translational", a_path, b_path))
+model.add_motion(po.Motion("push", joint="slide", expression="0.05*time", kind="translational"))
+```
+
+### Ground a part
+
+Fix a part to the world by joining one of its markers to a ground marker with a `fixed` joint:
+
+```python
+model.add_joint(po.Joint("anchor", "fixed", model.ground_path("origin"),
+                         model.part_path("base", "seat")))
+```
+
+### Control the number of frames
+
+`Simulation(t_start, t_end, frames)` records `frames` evenly spaced samples over the span, so the
+trajectory length is predictable regardless of the solver's internal step size.
+
+### Handle failures
+
+```python
+try:
+    trajectory = model.solve()
+except po.AsmtInputError:      # malformed model / ASMT text
+    ...
+except po.SolveError as exc:   # solver could not solve, or crashed on an ill-posed model
+    print(exc.returncode, exc.detail)
+```
+
+### Work with native ASMT directly
+
+`model.to_asmt()` returns OndselSolver's text format; `pyondsel.solve_asmt(text)` solves raw ASMT and
+returns the solved ASMT (carrying the trajectory). Pre-solved files (with a stored trajectory) are
+accepted: pyondsel strips the old series and re-solves. This is the interchange with FreeCAD and the
+upstream solver.
 
 ## Format
 
-The ASMT format is OndselSolver's own; see `extern/OndselSolver/testapp/*.asmt` for reference models
-(crank_slider, fourbar, RevRevJt, Gears, rackPinion, camfollower, ...). pyondsel does not invent a
-format: it speaks ASMT so models are portable between pyondsel, FreeCAD, and the upstream solver.
+pyondsel does not invent a format; it speaks OndselSolver's ASMT. See `extern/OndselSolver` for the
+upstream project and `tests/data/*.asmt` for reference models (crank-slider, four-bar, and others).
 
 ## License
 
