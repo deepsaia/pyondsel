@@ -1,0 +1,12 @@
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.so
+*.pyc
+.venv/
+.pytest_cache/
+extern/OndselSolver/build/
+extern/OndselSolver/testapp/
+extern/OndselSolver/tests/
+extern/OndselSolver/OndselSolverMain/
