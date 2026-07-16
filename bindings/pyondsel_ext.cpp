@@ -9,6 +9,7 @@
 #include <pybind11/pybind11.h>
 
 #include <atomic>
+#include <cctype>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -56,10 +57,43 @@ static std::filesystem::path unique_temp_asmt()
            ("pyondsel_" + std::to_string(n) + ".asmt");
 }
 
+// The top-level series sections OndselSolver appends to a SOLVED file (the recorded trajectory). A
+// file that has been solved and saved carries these after the AnimationParameters block; they are
+// not part of the input model, so we drop them to recover the pristine input before re-solving.
+static bool is_solved_series_marker(const std::string& line)
+{
+    return line == "TimeSeries" || line.rfind("AssemblySeries", 0) == 0
+        || line.rfind("PartSeries", 0) == 0 || line.rfind("JointSeries", 0) == 0
+        || line.rfind("MotionSeries", 0) == 0;
+}
+
+// Normalize a legacy Smalltalk numeric literal in a motion expression: OndselSolver's older writer
+// emits doubles with a trailing 'd' (e.g. "2.0d*pi*time"), which the current SymbolicParser does not
+// accept -- it silently yields NO motion. Strip a 'd' that follows a digit and precedes a non-alnum
+// (so "2.0d*pi" -> "2.0*pi") without touching identifiers like "rad" or "id".
+static std::string normalize_expression(const std::string& expr)
+{
+    std::string out;
+    out.reserve(expr.size());
+    for (size_t i = 0; i < expr.size(); ++i) {
+        const char c = expr[i];
+        const bool prev_digit = !out.empty() && (std::isdigit(static_cast<unsigned char>(out.back()))
+                                                 || out.back() == '.');
+        const bool next_nonalnum = (i + 1 >= expr.size())
+            || !std::isalnum(static_cast<unsigned char>(expr[i + 1]));
+        if ((c == 'd' || c == 'D') && prev_digit && next_nonalnum) {
+            continue;  // drop the double-suffix
+        }
+        out.push_back(c);
+    }
+    return out;
+}
+
 // Validate the ASMT text shape and return the model lines (header + "Assembly" stripped, as runFile
-// does). Throws std::invalid_argument with a clear message on anything malformed. Rejecting bad
-// input HERE, before handing it to the solver, is what keeps a library call from segfaulting the
-// whole Python process: the solver's parser is not defensive, so we are.
+// does), with any trailing solved-series blocks removed and legacy motion expressions normalized.
+// Throws std::invalid_argument with a clear message on anything malformed. Rejecting bad input HERE,
+// before handing it to the solver, is what keeps a library call from segfaulting the whole Python
+// process: the solver's parser is not defensive, so we are.
 static std::vector<std::string> validated_model_lines(const std::string& asmt_text)
 {
     std::istringstream stream(asmt_text);
@@ -87,8 +121,23 @@ static std::vector<std::string> validated_model_lines(const std::string& asmt_te
         throw std::invalid_argument("ASMT text must have an 'Assembly' block after the header");
     }
     lines.erase(lines.begin());
+    // Drop any trailing solved-trajectory series (this file was solved + saved); keep only the model.
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (is_solved_series_marker(lines[i])) {
+            lines.resize(i);
+            break;
+        }
+    }
     if (lines.empty()) {
         throw std::invalid_argument("ASMT 'Assembly' block is empty");
+    }
+    // Normalize legacy 'd'-suffixed numbers inside RotationZ / TranslationZ motion expressions.
+    for (size_t i = 1; i < lines.size(); ++i) {
+        const std::string& prev = lines[i - 1];
+        if (prev.find("RotationZ") != std::string::npos
+            || prev.find("TranslationZ") != std::string::npos) {
+            lines[i] = normalize_expression(lines[i]);
+        }
     }
     return lines;
 }
