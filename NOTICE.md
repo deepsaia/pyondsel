@@ -5,7 +5,7 @@ pyondsel is licensed under the **GNU Lesser General Public License, version 2.1 
 
 ## Why LGPL
 
-pyondsel statically links [OndselSolver](https://github.com/Ondsel-Development/OndselSolver), which
+pyondsel statically links [OndselSolver](https://github.com/FreeCAD/OndselSolver), which
 is LGPL-2.1. Distributing a combined work that includes LGPL code carries the LGPL's terms, so
 pyondsel adopts the same license. This keeps the relink right intact for users and is the standard,
 compliant choice for a wrapper of an LGPL library.

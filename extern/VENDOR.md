@@ -1,9 +1,10 @@
 # Vendored dependency: OndselSolver
 
 `extern/OndselSolver/` is a vendored copy of the OndselSolver C++ multibody / kinematics library
-(the engine behind FreeCAD 1.0's Assembly workbench).
+(the engine behind FreeCAD's Assembly workbench).
 
-- Upstream: https://github.com/Ondsel-Development/OndselSolver
+- Upstream: https://github.com/FreeCAD/OndselSolver (FreeCAD's maintained fork; the original
+  Ondsel-Development repo is archived, so we track FreeCAD's actively maintained version)
 - License: LGPL-2.1 (see `extern/OndselSolver/LICENSE`)
 
 Only the library sources are vendored and built into the `_pyondsel` extension (see the top-level
