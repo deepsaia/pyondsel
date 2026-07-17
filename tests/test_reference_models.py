@@ -45,3 +45,19 @@ def test_solve_is_deterministic(reference_asmt):
     assert a.frame_count() == b.frame_count()
     part = next(iter(a.parts))
     assert a.parts[part].positions == b.parts[part].positions
+
+
+@pytest.mark.parametrize("name", _DRIVEN)
+def test_part_frames_align_to_time_samples(name, reference_asmt):
+    # OndselSolver's TimeSeries prepends a leading "Input" column (the assembly/reference pose)
+    # before the timed frames. The Time row labels that column with text ("Input") while each part
+    # row carries it as a numeric sample; a naive per-row float filter would keep it in the part
+    # rows only, leaving every part ONE FRAME AHEAD of its time sample. The parser drops the Input
+    # column consistently via a Time-row column mask, so each part has exactly as many samples as
+    # there are time samples (no off-by-one motion lag).
+    trajectory = pyondsel.AsmtSolver().solve(reference_asmt(name))
+    n = len(trajectory.times)
+    assert n > 1
+    for path, part in trajectory.parts.items():
+        assert part.frame_count() == n, (
+            f"{name}:{path} has {part.frame_count()} frames for {n} time samples")
