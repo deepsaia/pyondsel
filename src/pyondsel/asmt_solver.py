@@ -21,40 +21,73 @@ class AsmtSolver:
         return self._parse(solved)
 
     def _parse(self, solved: str) -> Trajectory:
-        """Parse a solved ASMT's TimeSeries block into a Trajectory."""
+        """Parse a solved ASMT's TimeSeries block into a Trajectory.
+
+        OndselSolver's TimeSeries prepends a leading ``Input`` column (the assembly/reference pose)
+        before the timed frames. The ``Time`` row labels that column with the text ``Input`` while
+        every PartSeries row carries it as a NUMERIC sample, so a naive per-row float filter drops it
+        from the times but keeps it in the part rows - shifting every part one frame ahead of its
+        time (a full-mechanism motion lag). We instead build a COLUMN MASK from the Time row (the
+        column indices that are numeric there) and apply that same mask to every part row, so the
+        Input column is dropped consistently and part samples align 1:1 with the time samples.
+        """
         lines = solved.splitlines()
         times: list[float] = []
+        keep: list[int] = []
         parts: dict[str, PartTrajectory] = {}
         i = 0
         while i < len(lines):
             stripped = lines[i].strip()
             if stripped.startswith("Time\t") or stripped == "Time":
-                times = _row_values(lines[i])
+                keep = _numeric_columns(lines[i])
+                times = _row_values(lines[i], keep)
             elif stripped.startswith("PartSeries"):
                 name = stripped.split("\t", 1)[1].strip() if "\t" in stripped else ""
-                rows, i = _collect_named_rows(lines, i + 1)
+                rows, i = _collect_named_rows(lines, i + 1, keep)
                 parts[name] = _part_trajectory(rows)
                 continue
             i += 1
         return Trajectory(times=times, parts=parts)
 
 
-def _row_values(line: str) -> list[float]:
-    """The float values after a row label (tab-separated), skipping blanks/non-numerics."""
+def _numeric_columns(line: str) -> list[int]:
+    """Indices (into the post-label cell list) of the cells that parse as floats.
+
+    Computed once from the Time row so the leading non-numeric ``Input`` column is identified and
+    the SAME columns are then read from every part row (keeping samples column-aligned to times).
+    """
     cells = line.split("\t")[1:]
+    keep: list[int] = []
+    for idx, cell in enumerate(cells):
+        try:
+            float(cell.strip())
+        except ValueError:
+            continue
+        keep.append(idx)
+    return keep
+
+
+def _row_values(line: str, keep: list[int]) -> list[float]:
+    """The float values after a row label at the ``keep`` column indices (the timed-frame columns).
+
+    Non-numeric cells at kept indices are skipped defensively; an empty ``keep`` (Time row not seen
+    yet) falls back to reading every parseable cell so a malformed stream still yields data.
+    """
+    cells = line.split("\t")[1:]
+    indices = keep if keep else range(len(cells))
     out: list[float] = []
-    for cell in cells:
-        cell = cell.strip()
-        if not cell:
+    for idx in indices:
+        if idx >= len(cells):
             continue
         try:
-            out.append(float(cell))
+            out.append(float(cells[idx].strip()))
         except ValueError:
             continue
     return out
 
 
-def _collect_named_rows(lines: list[str], start: int) -> tuple[dict[str, list[float]], int]:
+def _collect_named_rows(lines: list[str], start: int,
+                        keep: list[int]) -> tuple[dict[str, list[float]], int]:
     """Collect labelled numeric rows (X, Y, Z, Bryantx, ...) until the next section header."""
     rows: dict[str, list[float]] = {}
     i = start
@@ -65,7 +98,7 @@ def _collect_named_rows(lines: list[str], start: int) -> tuple[dict[str, list[fl
         label = lines[i].split("\t", 1)[0].strip()
         if label not in known:
             break
-        rows[label] = _row_values(lines[i])
+        rows[label] = _row_values(lines[i], keep)
         i += 1
     return rows, i
 

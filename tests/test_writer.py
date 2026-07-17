@@ -37,22 +37,27 @@ def test_rotation_matrix_z_ninety_degrees():
 
 
 def test_parser_reads_times_and_partseries():
-    # A hand-built minimal solved-output snippet: the parser should extract times + one part row.
+    # A hand-built solved-output snippet matching real OndselSolver: the TimeSeries carries a leading
+    # "Input" column (the assembly/reference pose) BOTH in the Time row (labelled with the text
+    # "Input") AND as a numeric sample in every part row. The parser must drop that column from the
+    # part rows via the Time-row column mask, so the part samples align 1:1 with the time samples
+    # (no off-by-one lag). Here 7.7 is the reference/Input sample that must be dropped.
     solved = (
         "OndselSolver\nAssembly\n\tName\n\t\tX\n"
         "TimeSeries\n"
         "Number\tInput\t1\t2\t3\n"
         "Time\tInput\t0.0\t0.5\t1.0\n"
         "PartSeries\t/X/Bar\n"
-        "X\t1.0\t2.0\t3.0\t\n"
-        "Y\t0.0\t0.0\t0.0\t\n"
-        "Z\t0.0\t0.0\t0.0\t\n"
-        "Bryantx\t0.0\t0.0\t0.0\t\n"
-        "Bryanty\t0.0\t0.0\t0.0\t\n"
-        "Bryantz\t0.1\t0.2\t0.3\t\n"
+        "X\t7.7\t1.0\t2.0\t3.0\t\n"
+        "Y\t7.7\t0.0\t0.0\t0.0\t\n"
+        "Z\t7.7\t0.0\t0.0\t0.0\t\n"
+        "Bryantx\t7.7\t0.0\t0.0\t0.0\t\n"
+        "Bryanty\t7.7\t0.0\t0.0\t0.0\t\n"
+        "Bryantz\t7.7\t0.1\t0.2\t0.3\t\n"
     )
     trajectory = AsmtSolver()._parse(solved)
     assert trajectory.times == [0.0, 0.5, 1.0]
     bar = trajectory.parts["/X/Bar"]
+    assert bar.frame_count() == len(trajectory.times)
     assert bar.positions == [(1.0, 0.0, 0.0), (2.0, 0.0, 0.0), (3.0, 0.0, 0.0)]
     assert bar.bryant_angles[2] == (0.0, 0.0, 0.3)
