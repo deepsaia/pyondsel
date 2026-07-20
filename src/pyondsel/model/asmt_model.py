@@ -138,6 +138,10 @@ class AsmtModel:
             w.label(4, "Name").label(5, joint.name)
             w.label(4, "MarkerI").label(5, joint.marker_i)
             w.label(4, "MarkerJ").label(5, joint.marker_j)
+            # Coupling/relational joints write extra scalars (gear radii, screw pitch, ...) after
+            # their markers, in the order the ASMT parser reads them.
+            for label, value in joint.extra_fields():
+                w.label(4, label).scalar(5, value)
         w.label(2, "Motions")
         for motion in self.motions:
             block, tag = motion.asmt_block()
