@@ -6,6 +6,9 @@ solve it, and read back where every part is at each instant.
 
 - **Author in Python or in native ASMT.** Build a model from `Part` / `Marker` / `Joint` / `Motion`
   objects, or hand it OndselSolver's own `.asmt` text (portable to and from FreeCAD).
+- **All 26 joint kinds.** Lower pairs (revolute, cylindrical, translational, spherical, screw, ...),
+  higher pairs (point/line/plane incidence), and coupling joints (gear, rack-and-pinion, constant
+  velocity, ...), so the full OndselSolver constraint set is reachable from Python.
 - **Fault-isolated.** The solver runs in a worker subprocess, so an ill-posed model raises
   `SolveError` instead of crashing your program.
 - **Structured results.** Get a `Trajectory`: the time samples plus each part's position and
@@ -68,14 +71,45 @@ for pos, ang in zip(part.positions, part.bryant_angles):
 
 ### Choose the joint and motion
 
-Joint kinds map to OndselSolver's lower pairs: `fixed` (lock / ground), `revolute`, `cylindrical`,
-`translational`, `spherical`, `universal`, `cylspherical`, `revcylindrical`. Motion kinds are
-`rotational` (drives the angle about Z) and `translational` (drives the slide along Z); the
-expression is a function of `time`, e.g. `"2.0*pi*time"`, `"0.5*time"`, `"sin(time)"`.
+A `Joint` couples two markers under a `kind` that maps to an OndselSolver ASMT joint block. All 26
+kinds the solver recognizes are exposed, in four groups:
+
+- **Lower pairs:** `fixed` (lock / ground), `revolute`, `cylindrical`, `translational`, `spherical`,
+  `universal`, `screw`, `planar`.
+- **Compound lower pairs:** `cylspherical`, `revcylindrical`, `sphspherical`, `revrevolute`.
+- **Higher pairs** (point / line / plane incidence): `point_in_line`, `point_in_plane`, `in_line`,
+  `line_in_plane`, `in_plane`. These keep a point or line on another marker's line or plane, e.g. a
+  crank pin riding a yoke slot.
+- **Coupling / relational:** `gear`, `rack_pinion`, `constant_velocity`, `no_rotation`,
+  `parallel_axes`, `perpendicular`, `angle`, `at_point`, `compound`.
+
+Motion kinds are `rotational` (drives the angle about Z) and `translational` (drives the slide along
+Z); the expression is a function of `time`, e.g. `"2.0*pi*time"`, `"0.5*time"`, `"sin(time)"`.
 
 ```python
 model.add_joint(po.Joint("slide", "translational", a_path, b_path))
 model.add_motion(po.Motion("push", joint="slide", expression="0.05*time", kind="translational"))
+```
+
+### Joints that carry extra parameters (gears, screws, and friends)
+
+Some kinds need extra scalars beyond the two markers; they are optional `Joint` fields the writer
+emits only for the kinds that declare them, and a missing required one raises `ValueError`:
+
+| Kind | Field(s) | Meaning |
+|---|---|---|
+| `screw` | `pitch` | translation per radian about Z |
+| `gear` | `radius_i`, `radius_j` | the two pitch radii (their ratio is the gear ratio) |
+| `rack_pinion` | `pitch_radius` | the pinion pitch radius |
+| `angle` | `angle` | the constrained angle between the marker Z axes |
+| `in_plane` | `offset` | offset of the point from marker J's plane |
+| `compound` | `distance_ij` | the fixed distance between the two markers |
+
+```python
+# a meshing gear pair: a coupling joint whose two pitch radii set the ratio
+model.add_joint(po.Joint("mesh", "gear",
+                         model.part_path("pinion", "axis"), model.part_path("gear", "axis"),
+                         radius_i=0.024, radius_j=0.036))
 ```
 
 ### Ground a part
