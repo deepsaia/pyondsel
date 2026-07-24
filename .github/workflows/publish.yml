@@ -1,0 +1,117 @@
+name: Publish
+
+# Build the sdist + Linux/macOS wheels for a version tag and publish them. The version is derived
+# from the git tag by setuptools-scm; a tag like `v0.0.2` (or `0.0.2`) stamps the artifacts. Publish
+# goes to TestPyPI on every tag (a dry-run index) and to real PyPI only for a GitHub Release, both via
+# Trusted Publishing (OIDC) - no API tokens. Windows wheels are not built yet (Windows users build
+# from the sdist); add a windows entry to the matrix to enable them.
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "[0-9]+.*"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  # Resolve the version once on the host (has full git history) so the wheel containers, which lack
+  # git, do not need to run setuptools-scm themselves.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      scm_version: ${{ steps.scm.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history + tags, required by setuptools-scm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: scm
+        run: |
+          pip install setuptools-scm
+          VERSION="$(python -m setuptools_scm)"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "resolved version: ${VERSION}"
+
+  sdist:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist
+        run: pipx run build --sdist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-sdist
+          path: dist/*.tar.gz
+
+  wheels:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-13, macos-14]   # macos-13 = x86_64, macos-14 = arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v2.21
+        env:
+          # Containers lack git; hand setuptools-scm the host-resolved version so it does not fall
+          # back to 0.0.0. (Scoped to this package via the *_FOR_ suffix.)
+          SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PYONDSEL: ${{ needs.version.outputs.scm_version }}
+          # Build CPython 3.10-3.14 only; skip 32-bit + musllinux to keep the matrix lean.
+          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-*"
+          CIBW_SKIP: "*-musllinux_* *_i686"
+          CIBW_ARCHS_LINUX: x86_64
+          # manylinux ships a modern GCC + CMake is provided by scikit-build-core's build deps.
+          CIBW_BUILD_FRONTEND: build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+
+  # Dry run: publish every tag to TestPyPI so a release can be rehearsed and pip-installed from there
+  # before it ever hits real PyPI (a PyPI version number is burned forever on first upload).
+  publish-testpypi:
+    needs: [sdist, wheels]
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write   # OIDC: Trusted Publishing, no token
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  # Real PyPI: only on a published GitHub Release (not every tag), so the dry-run can gate it.
+  publish-pypi:
+    if: github.event_name == 'release'
+    needs: [sdist, wheels]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
