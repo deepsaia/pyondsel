@@ -7,28 +7,30 @@ surfaced as SolveError. The process must survive every case (asserted by solving
 
 import pytest
 
-import pyondsel
+from pyondsel.asmt_solver import AsmtSolver
+from pyondsel.errors import AsmtError, AsmtInputError
+from pyondsel.solve import solve_asmt
 
 
 def test_empty_input_raises_input_error():
-    with pytest.raises(pyondsel.AsmtInputError):
-        pyondsel.solve_asmt("")
+    with pytest.raises(AsmtInputError):
+        solve_asmt("")
 
 
 def test_missing_header_raises_input_error():
-    with pytest.raises(pyondsel.AsmtInputError):
-        pyondsel.solve_asmt("not an asmt file\nAssembly\n")
+    with pytest.raises(AsmtInputError):
+        solve_asmt("not an asmt file\nAssembly\n")
 
 
 def test_header_without_assembly_raises_input_error():
-    with pytest.raises(pyondsel.AsmtInputError):
-        pyondsel.solve_asmt("OndselSolver\nNotAssembly\n")
+    with pytest.raises(AsmtInputError):
+        solve_asmt("OndselSolver\nNotAssembly\n")
 
 
 def test_input_error_is_a_value_error():
     # AsmtInputError subclasses ValueError, so callers can catch either.
     with pytest.raises(ValueError):
-        pyondsel.solve_asmt("")
+        solve_asmt("")
 
 
 def test_ill_posed_model_raises_solve_error_not_crash():
@@ -48,16 +50,16 @@ def test_ill_posed_model_raises_solve_error_not_crash():
     )
     # It either solves trivially (empty assembly) or raises a typed error; it must NOT crash Python.
     try:
-        pyondsel.solve_asmt(bad)
-    except pyondsel.AsmtError:
+        solve_asmt(bad)
+    except AsmtError:
         pass
 
 
 def test_process_survives_a_crash_then_solves(reference_asmt):
     # Force a crash-prone call, then prove the interpreter is still alive by solving a good model.
     try:
-        pyondsel.solve_asmt("OndselSolver\nAssembly\n\tNotes\n")  # truncated -> error, not crash
-    except pyondsel.AsmtError:
+        solve_asmt("OndselSolver\nAssembly\n\tNotes\n")  # truncated -> error, not crash
+    except AsmtError:
         pass
-    trajectory = pyondsel.AsmtSolver().solve(reference_asmt("RevRevJt"))
+    trajectory = AsmtSolver().solve(reference_asmt("RevRevJt"))
     assert trajectory.frame_count() > 0

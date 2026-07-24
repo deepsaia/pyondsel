@@ -29,28 +29,38 @@ pybind11). You need a C++17 compiler and CMake >= 3.18. No other system librarie
 
 A crank on a pivot, driven one full turn per second:
 
+The authoring classes are imported from their modules (`pyondsel`'s top-level package is
+intentionally empty; import each class from its submodule):
+
 ```python
-import pyondsel as po
+from pyondsel.model.asmt_model import AsmtModel
+from pyondsel.model.joint import Joint
+from pyondsel.model.marker import Marker
+from pyondsel.model.motion import Motion
+from pyondsel.model.part import Part
+from pyondsel.model.simulation import Simulation
 
-model = po.AsmtModel(name="Rig")
-model.add_ground_marker(po.Marker("pivot"))                     # a fixed point to pin the crank to
+model = AsmtModel(name="Rig")
+model.add_ground_marker(Marker("pivot"))                        # a fixed point to pin the crank to
 
-crank = model.add_part(po.Part("crank", mass=1.0,
-                               moments_of_inertia=(0.001, 0.02, 0.02),
-                               mass_center=(0.5, 0.0, 0.0)))
-crank.add_marker(po.Marker("hub"))                              # where the crank meets the pivot
+crank = model.add_part(Part("crank", mass=1.0,
+                            moments_of_inertia=(0.001, 0.02, 0.02),
+                            mass_center=(0.5, 0.0, 0.0)))
+crank.add_marker(Marker("hub"))                                 # where the crank meets the pivot
 
-model.add_joint(po.Joint("j1", "revolute",
-                         model.ground_path("pivot"),
-                         model.part_path("crank", "hub")))       # 1 rotational DoF about the hub Z
-model.add_motion(po.Motion.constant_speed("spin", "j1", turns_per_time=1.0))
-model.simulation = po.Simulation(t_start=0.0, t_end=1.0, frames=36)
+model.add_joint(Joint("j1", "revolute",
+                      model.ground_path("pivot"),
+                      model.part_path("crank", "hub")))          # 1 rotational DoF about the hub Z
+model.add_motion(Motion.constant_speed("spin", "j1", turns_per_time=1.0))
+model.simulation = Simulation(t_start=0.0, t_end=1.0, frames=36)
 
 trajectory = model.solve()
 crank = trajectory.parts["/Rig/crank"]
 for t, angle in zip(trajectory.times, (b[2] for b in crank.bryant_angles)):
     print(f"t={t:.2f}s  crank angle={angle:.3f} rad")
 ```
+
+The later snippets assume these imports (and the `model` above).
 
 ## How-to
 
@@ -87,8 +97,8 @@ Motion kinds are `rotational` (drives the angle about Z) and `translational` (dr
 Z); the expression is a function of `time`, e.g. `"2.0*pi*time"`, `"0.5*time"`, `"sin(time)"`.
 
 ```python
-model.add_joint(po.Joint("slide", "translational", a_path, b_path))
-model.add_motion(po.Motion("push", joint="slide", expression="0.05*time", kind="translational"))
+model.add_joint(Joint("slide", "translational", a_path, b_path))
+model.add_motion(Motion("push", joint="slide", expression="0.05*time", kind="translational"))
 ```
 
 ### Joints that carry extra parameters (gears, screws, and friends)
@@ -107,9 +117,9 @@ emits only for the kinds that declare them, and a missing required one raises `V
 
 ```python
 # a meshing gear pair: a coupling joint whose two pitch radii set the ratio
-model.add_joint(po.Joint("mesh", "gear",
-                         model.part_path("pinion", "axis"), model.part_path("gear", "axis"),
-                         radius_i=0.024, radius_j=0.036))
+model.add_joint(Joint("mesh", "gear",
+                      model.part_path("pinion", "axis"), model.part_path("gear", "axis"),
+                      radius_i=0.024, radius_j=0.036))
 ```
 
 ### Ground a part
@@ -117,8 +127,8 @@ model.add_joint(po.Joint("mesh", "gear",
 Fix a part to the world by joining one of its markers to a ground marker with a `fixed` joint:
 
 ```python
-model.add_joint(po.Joint("anchor", "fixed", model.ground_path("origin"),
-                         model.part_path("base", "seat")))
+model.add_joint(Joint("anchor", "fixed", model.ground_path("origin"),
+                      model.part_path("base", "seat")))
 ```
 
 ### Control the number of frames
@@ -129,20 +139,22 @@ trajectory length is predictable regardless of the solver's internal step size.
 ### Handle failures
 
 ```python
+from pyondsel.errors import AsmtInputError, SolveError
+
 try:
     trajectory = model.solve()
-except po.AsmtInputError:      # malformed model / ASMT text
+except AsmtInputError:         # malformed model / ASMT text
     ...
-except po.SolveError as exc:   # solver could not solve, or crashed on an ill-posed model
+except SolveError as exc:      # solver could not solve, or crashed on an ill-posed model
     print(exc.returncode, exc.detail)
 ```
 
 ### Work with native ASMT directly
 
-`model.to_asmt()` returns OndselSolver's text format; `pyondsel.solve_asmt(text)` solves raw ASMT and
-returns the solved ASMT (carrying the trajectory). Pre-solved files (with a stored trajectory) are
-accepted: pyondsel strips the old series and re-solves. This is the interchange with FreeCAD and the
-upstream solver.
+`model.to_asmt()` returns OndselSolver's text format; `solve_asmt(text)` (from
+`pyondsel.solve import solve_asmt`) solves raw ASMT and returns the solved ASMT (carrying the
+trajectory). Pre-solved files (with a stored trajectory) are accepted: pyondsel strips the old
+series and re-solves. This is the interchange with FreeCAD and the upstream solver.
 
 ## Format
 

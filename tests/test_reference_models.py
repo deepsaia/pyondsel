@@ -7,7 +7,8 @@ Each driven mechanism must move (a nonzero orientation sweep on some part).
 
 import pytest
 
-import pyondsel
+from pyondsel.asmt_solver import AsmtSolver
+from pyondsel.solve import solve_asmt
 
 _DRIVEN = ["crank_slider", "fourbar"]
 _STATIC = ["RevRevJt", "RevCylJt"]
@@ -15,7 +16,7 @@ _STATIC = ["RevRevJt", "RevCylJt"]
 
 @pytest.mark.parametrize("name", _DRIVEN + _STATIC)
 def test_reference_model_solves(name, reference_asmt):
-    trajectory = pyondsel.AsmtSolver().solve(reference_asmt(name))
+    trajectory = AsmtSolver().solve(reference_asmt(name))
     assert trajectory.frame_count() > 0
     assert trajectory.parts, "expected at least one part in the trajectory"
 
@@ -23,7 +24,7 @@ def test_reference_model_solves(name, reference_asmt):
 @pytest.mark.parametrize("name", _DRIVEN)
 def test_driven_mechanism_moves(name, reference_asmt):
     # A motor-driven mechanism must exhibit motion: some part's Bryant-Z sweeps a nonzero range.
-    trajectory = pyondsel.AsmtSolver().solve(reference_asmt(name))
+    trajectory = AsmtSolver().solve(reference_asmt(name))
     max_sweep = 0.0
     for part in trajectory.parts.values():
         if part.bryant_angles:
@@ -35,13 +36,13 @@ def test_driven_mechanism_moves(name, reference_asmt):
 def test_pre_solved_file_is_handled_not_rejected(reference_asmt):
     # The reference files already contain a solved TimeSeries; solving must strip + re-solve, not
     # error on the trailing series blocks.
-    solved = pyondsel.solve_asmt(reference_asmt("crank_slider"))
+    solved = solve_asmt(reference_asmt("crank_slider"))
     assert "PartSeries" in solved  # produced a fresh trajectory
 
 
 def test_solve_is_deterministic(reference_asmt):
-    a = pyondsel.AsmtSolver().solve(reference_asmt("fourbar"))
-    b = pyondsel.AsmtSolver().solve(reference_asmt("fourbar"))
+    a = AsmtSolver().solve(reference_asmt("fourbar"))
+    b = AsmtSolver().solve(reference_asmt("fourbar"))
     assert a.frame_count() == b.frame_count()
     part = next(iter(a.parts))
     assert a.parts[part].positions == b.parts[part].positions
@@ -55,7 +56,7 @@ def test_part_frames_align_to_time_samples(name, reference_asmt):
     # rows only, leaving every part ONE FRAME AHEAD of its time sample. The parser drops the Input
     # column consistently via a Time-row column mask, so each part has exactly as many samples as
     # there are time samples (no off-by-one motion lag).
-    trajectory = pyondsel.AsmtSolver().solve(reference_asmt(name))
+    trajectory = AsmtSolver().solve(reference_asmt(name))
     n = len(trajectory.times)
     assert n > 1
     for path, part in trajectory.parts.items():
