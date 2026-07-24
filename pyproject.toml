@@ -8,10 +8,14 @@ version = "0.1.0"
 description = "Python bindings for OndselSolver (multibody kinematics / MBD), the FreeCAD assembly engine"
 readme = "README.md"
 requires-python = ">=3.10"
-# pyondsel statically links OndselSolver (LGPL-2.1), so pyondsel is distributed under LGPL-2.1-or-later
-# to preserve the LGPL relink right. The full OndselSolver source is shipped in the sdist (see extern/).
-license = "LGPL-2.1-or-later"
-license-files = ["LICENSE", "extern/OndselSolver/LICENSE"]
+# pyondsel statically links OndselSolver (LGPL-2.1), so pyondsel is distributed under the same
+# license to preserve the LGPL relink right. LGPL-2.1-ONLY (not -or-later): the vendored
+# FreeCAD/OndselSolver states no license version in its source files (each says "See LICENSE file")
+# and its LICENSE is the bare LGPL-2.1 text, so upstream grants exactly 2.1. (A recipient may still
+# elect a later version under LGPL section 13, but that is their option, not a grant we assert.)
+# The full OndselSolver source is shipped in the sdist (see extern/) to satisfy the relink right.
+license = "LGPL-2.1-only"
+license-files = ["LICENSE", "NOTICE.md", "extern/OndselSolver/LICENSE"]
 authors = [{ name = "pyondsel contributors" }]
 classifiers = [
     "Programming Language :: Python :: 3",
