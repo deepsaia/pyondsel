@@ -1,10 +1,10 @@
 name: Publish
 
-# Build the sdist + Linux/macOS wheels for a version tag and publish them. The version is derived
-# from the git tag by setuptools-scm; a tag like `v0.0.2` (or `0.0.2`) stamps the artifacts. Publish
-# goes to TestPyPI on every tag (a dry-run index) and to real PyPI only for a GitHub Release, both via
-# Trusted Publishing (OIDC) - no API tokens. Windows wheels are not built yet (Windows users build
-# from the sdist); add a windows entry to the matrix to enable them.
+# Build the sdist + Linux/macOS wheels for a version tag and publish them to PyPI. The version is
+# derived from the git tag by setuptools-scm; a tag like `v0.0.2` (or `0.0.2`) stamps the artifacts.
+# A tag push builds + uploads the artifacts as run artifacts; the real PyPI publish runs only for a
+# published GitHub Release, via Trusted Publishing (OIDC) - no API tokens. Windows wheels are not
+# built yet (Windows users build from the sdist); add a windows entry to the matrix to enable them.
 
 on:
   push:
@@ -81,26 +81,7 @@ jobs:
           name: dist-wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
 
-  # Dry run: publish every tag to TestPyPI so a release can be rehearsed and pip-installed from there
-  # before it ever hits real PyPI (a PyPI version number is burned forever on first upload).
-  publish-testpypi:
-    needs: [sdist, wheels]
-    runs-on: ubuntu-latest
-    environment: testpypi
-    permissions:
-      id-token: write   # OIDC: Trusted Publishing, no token
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: dist-*
-          path: dist
-          merge-multiple: true
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          skip-existing: true
-
-  # Real PyPI: only on a published GitHub Release (not every tag), so the dry-run can gate it.
+  # Real PyPI: only on a published GitHub Release (not every tag), via Trusted Publishing (OIDC).
   publish-pypi:
     if: github.event_name == 'release'
     needs: [sdist, wheels]
