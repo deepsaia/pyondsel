@@ -5,7 +5,11 @@
 
 - Upstream: https://github.com/FreeCAD/OndselSolver (FreeCAD's maintained fork; the original
   Ondsel-Development repo is archived, so we track FreeCAD's actively maintained version)
-- License: LGPL-2.1 (see `extern/OndselSolver/LICENSE`)
+- License: LGPL-2.1-only (see `extern/OndselSolver/LICENSE`). The source files carry no per-file
+  version notice (each header says "See LICENSE file") and the LICENSE is the bare LGPL-2.1 text,
+  so upstream grants exactly 2.1, NOT "or later". pyondsel is labelled `LGPL-2.1-only` to match.
+  **When upgrading the vendored copy, re-check this:** if a future upstream adds an SPDX tag or an
+  "any later version" notice to its headers, update the label in `pyproject.toml` + `NOTICE.md`.
 
 Only the library sources are vendored and built into the `_pyondsel` extension (see the top-level
 `CMakeLists.txt`, which compiles `extern/OndselSolver/OndselSolver/*.cpp`). The upstream demo data,

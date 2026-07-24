@@ -151,5 +151,6 @@ upstream project and `tests/data/*.asmt` for reference models (crank-slider, fou
 
 ## License
 
-LGPL-2.1-or-later. pyondsel statically links OndselSolver (LGPL-2.1), so it adopts the same license;
-see `NOTICE.md` for what that means for use and redistribution.
+LGPL-2.1-only. pyondsel statically links OndselSolver (LGPL-2.1), so it adopts the same license;
+see `NOTICE.md` for what that means for use and redistribution (and why the label is `-only`, not
+`-or-later`).
