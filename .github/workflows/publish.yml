@@ -1,16 +1,12 @@
 name: Publish
 
-# Build the sdist + Linux/macOS wheels for a version tag and publish them to PyPI. The version is
-# derived from the git tag by setuptools-scm; a tag like `v0.0.2` (or `0.0.2`) stamps the artifacts.
-# A tag push builds + uploads the artifacts as run artifacts; the real PyPI publish runs only for a
-# published GitHub Release, via Trusted Publishing (OIDC) - no API tokens. Windows wheels are not
+# Build the sdist + Linux/macOS wheels and publish them to PyPI. Runs ONLY when a GitHub Release is
+# published (not on tag pushes or merges), via Trusted Publishing (OIDC) - no API tokens. A Release
+# is tied to its tag, so the checkout gives setuptools-scm the tag to stamp the version. Use the
+# manual workflow_dispatch to rehearse a build without cutting a release. Windows wheels are not
 # built yet (Windows users build from the sdist); add a windows entry to the matrix to enable them.
 
 on:
-  push:
-    tags:
-      - "v*"
-      - "[0-9]+.*"
   release:
     types: [published]
   workflow_dispatch:
