@@ -10,3 +10,7 @@ extern/OndselSolver/build/
 extern/OndselSolver/testapp/
 extern/OndselSolver/tests/
 extern/OndselSolver/OndselSolverMain/
+src/pyondsel/_version.py
+
+# uv lockfile: not committed for a library (an application concern)
+uv.lock

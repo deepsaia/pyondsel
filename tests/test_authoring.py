@@ -9,19 +9,24 @@ import math
 
 import pytest
 
-import pyondsel
+from pyondsel.model.asmt_model import AsmtModel
+from pyondsel.model.joint import Joint
+from pyondsel.model.marker import Marker
+from pyondsel.model.motion import Motion
+from pyondsel.model.part import Part
+from pyondsel.model.simulation import Simulation
 
 
-def _driven_crank(turns_per_time: float = 1.0, frames: int = 8) -> pyondsel.AsmtModel:
-    model = pyondsel.AsmtModel(name="Rig")
-    model.add_ground_marker(pyondsel.Marker("pivot"))
-    crank = model.add_part(pyondsel.Part(
+def _driven_crank(turns_per_time: float = 1.0, frames: int = 8) -> AsmtModel:
+    model = AsmtModel(name="Rig")
+    model.add_ground_marker(Marker("pivot"))
+    crank = model.add_part(Part(
         "crank", mass=1.0, moments_of_inertia=(0.001, 0.02, 0.02), mass_center=(0.5, 0.0, 0.0)))
-    crank.add_marker(pyondsel.Marker("hub"))
-    model.add_joint(pyondsel.Joint(
+    crank.add_marker(Marker("hub"))
+    model.add_joint(Joint(
         "j1", "revolute", model.ground_path("pivot"), model.part_path("crank", "hub")))
-    model.add_motion(pyondsel.Motion.constant_speed("spin", "j1", turns_per_time))
-    model.simulation = pyondsel.Simulation(t_start=0.0, t_end=1.0, frames=frames)
+    model.add_motion(Motion.constant_speed("spin", "j1", turns_per_time))
+    model.simulation = Simulation(t_start=0.0, t_end=1.0, frames=frames)
     return model
 
 
@@ -47,18 +52,18 @@ def test_authored_driven_crank_solves_and_sweeps():
 
 def test_motion_expression_uses_no_legacy_suffix():
     # constant_speed must emit the accepted "N*pi*time" form, never the legacy "Nd*pi*time".
-    expr = pyondsel.Motion.constant_speed("m", "j", 1.0).expression
+    expr = Motion.constant_speed("m", "j", 1.0).expression
     assert "d*" not in expr and "pi*time" in expr
 
 
 def test_unknown_joint_kind_raises():
     with pytest.raises(ValueError):
-        pyondsel.Joint("j", "warp_drive", "/a", "/b").asmt_block()
+        Joint("j", "warp_drive", "/a", "/b").asmt_block()
 
 
 def test_unknown_motion_kind_raises():
     with pytest.raises(ValueError):
-        pyondsel.Motion("m", "j", "time", kind="teleport").asmt_block()
+        Motion("m", "j", "time", kind="teleport").asmt_block()
 
 
 def _quadrant(angle: float) -> int:
@@ -66,28 +71,28 @@ def _quadrant(angle: float) -> int:
     return int((angle % (2.0 * math.pi)) / (math.pi / 2.0)) % 4
 
 
-def _slot_rig(frames: int = 12) -> "pyondsel.AsmtModel":
+def _slot_rig(frames: int = 12) -> AsmtModel:
     """A driven crank whose pin is held on a yoke's slot line by a real point_in_line joint; the
     yoke slides. Exercises a HIGHER-PAIR joint (no coupling law) end to end."""
-    m = pyondsel.AsmtModel(name="Slot")
-    m.add_ground_marker(pyondsel.Marker("pivot"))
-    m.add_ground_marker(pyondsel.Marker("guide"))
-    crank = m.add_part(pyondsel.Part(
+    m = AsmtModel(name="Slot")
+    m.add_ground_marker(Marker("pivot"))
+    m.add_ground_marker(Marker("guide"))
+    crank = m.add_part(Part(
         "crank", mass=1.0, moments_of_inertia=(0.001, 0.02, 0.02), mass_center=(0.02, 0, 0)))
-    crank.add_marker(pyondsel.Marker("hub"))
-    crank.add_marker(pyondsel.Marker("pin", position=(0.03, 0, 0)))
-    yoke = m.add_part(pyondsel.Part(
+    crank.add_marker(Marker("hub"))
+    crank.add_marker(Marker("pin", position=(0.03, 0, 0)))
+    yoke = m.add_part(Part(
         "yoke", mass=1.0, moments_of_inertia=(0.01, 0.01, 0.01), mass_center=(0, 0, 0)))
-    yoke.add_marker(pyondsel.Marker("slide"))
-    yoke.add_marker(pyondsel.Marker("slot"))
-    m.add_joint(pyondsel.Joint(
+    yoke.add_marker(Marker("slide"))
+    yoke.add_marker(Marker("slot"))
+    m.add_joint(Joint(
         "crankPin", "revolute", m.ground_path("pivot"), m.part_path("crank", "hub")))
-    m.add_joint(pyondsel.Joint(
+    m.add_joint(Joint(
         "yokeSlide", "translational", m.ground_path("guide"), m.part_path("yoke", "slide")))
-    m.add_joint(pyondsel.Joint(
+    m.add_joint(Joint(
         "pinInSlot", "point_in_line", m.part_path("crank", "pin"), m.part_path("yoke", "slot")))
-    m.add_motion(pyondsel.Motion.constant_speed("spin", "crankPin", 1.0))
-    m.simulation = pyondsel.Simulation(t_start=0.0, t_end=1.0, frames=frames)
+    m.add_motion(Motion.constant_speed("spin", "crankPin", 1.0))
+    m.simulation = Simulation(t_start=0.0, t_end=1.0, frames=frames)
     return m
 
 
@@ -112,7 +117,7 @@ def test_all_ondsel_joint_kinds_map_to_a_block():
 
 
 def test_gear_joint_requires_radii_and_emits_them():
-    g = pyondsel.Joint("mesh", "gear", "/A/p/mi", "/A/q/mj", radius_i=0.024, radius_j=0.036)
+    g = Joint("mesh", "gear", "/A/p/mi", "/A/q/mj", radius_i=0.024, radius_j=0.036)
     assert g.extra_fields() == [("RadiusI", 0.024), ("RadiusJ", 0.036)]
     with pytest.raises(ValueError):
-        pyondsel.Joint("bad", "gear", "/A/p/mi", "/A/q/mj").extra_fields()
+        Joint("bad", "gear", "/A/p/mi", "/A/q/mj").extra_fields()

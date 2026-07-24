@@ -1,10 +1,14 @@
 [build-system]
-requires = ["scikit-build-core>=0.8", "pybind11>=2.11"]
+requires = ["scikit-build-core>=0.8", "pybind11>=2.11", "setuptools-scm>=8"]
 build-backend = "scikit_build_core.build"
 
 [project]
 name = "pyondsel"
-version = "0.1.0"
+# Version is derived from the git tag by setuptools-scm (see [tool.setuptools_scm] +
+# [tool.scikit-build.metadata.version]); a release tag like `v0.2.0` stamps the build 0.2.0, and
+# between tags you get a dev version. It is exposed at runtime as `pyondsel.__version__`. There is
+# no hardcoded version to keep in sync.
+dynamic = ["version"]
 description = "Python bindings for OndselSolver (multibody kinematics / MBD), the FreeCAD assembly engine"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -29,9 +33,18 @@ classifiers = [
 wheel.packages = ["src/pyondsel"]
 cmake.version = ">=3.18"
 build-dir = "build/{wheel_tag}"
+# Fill the dynamic `version` from setuptools-scm (the git tag) at build time.
+metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"
+# Include the generated _version.py in the sdist so a tagged sdist keeps its version when built
+# outside a git checkout (e.g. `pip install` of the sdist on a CI runner).
+sdist.include = ["src/pyondsel/_version.py"]
 
 [tool.scikit-build.cmake.define]
 CMAKE_BUILD_TYPE = "Release"
+
+[tool.setuptools_scm]
+# Write the resolved version to a module the package imports for `__version__`.
+version_file = "src/pyondsel/_version.py"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
