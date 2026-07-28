@@ -15,9 +15,13 @@ from pyondsel.trajectory import PartTrajectory, Trajectory
 class AsmtSolver:
     """Solves an ASMT assembly-with-motion model and returns a structured Trajectory."""
 
-    def solve(self, asmt_text: str) -> Trajectory:
-        """Run the kinematic solve; return the parsed per-part trajectory over the time samples."""
-        solved = solve_asmt(asmt_text)
+    def solve(self, asmt_text: str, timeout: float = 120.0) -> Trajectory:
+        """Run the kinematic solve; return the parsed per-part trajectory over the time samples.
+
+        ``timeout`` (seconds) bounds the native solve subprocess; a solve exceeding it raises
+        SolveError rather than hanging.
+        """
+        solved = solve_asmt(asmt_text, timeout=timeout)
         return self._parse(solved)
 
     def _parse(self, solved: str) -> Trajectory:

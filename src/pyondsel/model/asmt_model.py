@@ -87,8 +87,12 @@ class AsmtModel:
         return w.text()
 
     def solve(self, timeout: float = 120.0) -> Trajectory:
-        """Serialize + solve this model (fault-isolated); return the structured trajectory."""
-        return AsmtSolver().solve(self.to_asmt())
+        """Serialize + solve this model (fault-isolated); return the structured trajectory.
+
+        ``timeout`` (seconds) is threaded to the native solve subprocess, so a hung or non-converging
+        solve raises SolveError at the bound instead of wedging the caller.
+        """
+        return AsmtSolver().solve(self.to_asmt(), timeout=timeout)
 
     def _write_ground_refpoints(self, w: AsmtWriter) -> None:
         w.label(1, "RefPoints")

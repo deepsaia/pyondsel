@@ -63,3 +63,34 @@ def test_process_survives_a_crash_then_solves(reference_asmt):
         pass
     trajectory = AsmtSolver().solve(reference_asmt("RevRevJt"))
     assert trajectory.frame_count() > 0
+
+
+def test_solver_threads_timeout_to_solve_asmt(monkeypatch):
+    # AsmtSolver.solve(timeout=) must reach the subprocess-bounded solve_asmt, not be dropped.
+    import pyondsel.asmt_solver as asmt_solver
+
+    captured = {}
+
+    def _fake(text, *, timeout):
+        captured["timeout"] = timeout
+        return "OndselSolver\nAssembly\n"  # minimal solved text; _parse yields an empty trajectory
+
+    monkeypatch.setattr(asmt_solver, "solve_asmt", _fake)
+    AsmtSolver().solve("OndselSolver\nAssembly\n", timeout=900.0)
+    assert captured["timeout"] == 900.0
+
+
+def test_model_solve_threads_timeout(monkeypatch):
+    # AsmtModel.solve(timeout=) must reach AsmtSolver.solve (previously the param was dropped).
+    from pyondsel.model.asmt_model import AsmtModel
+
+    captured = {}
+
+    def _fake_solve(self, asmt_text, timeout=120.0):
+        captured["timeout"] = timeout
+        from pyondsel.trajectory import Trajectory
+        return Trajectory(times=[], parts={})
+
+    monkeypatch.setattr(AsmtSolver, "solve", _fake_solve)
+    AsmtModel(name="Rig").solve(timeout=777.0)
+    assert captured["timeout"] == 777.0
